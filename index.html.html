@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema PROETI - ES Oficial</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1200px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { color: #0056b3; text-align: center; border-bottom: 3px solid #0056b3; padding-bottom: 10px; margin-bottom: 20px; }
+        
+        .status-save { background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-bottom: 20px; font-size: 12px; text-align: center; border: 1px solid #c3e6cb; }
+
+        .bloco { margin-bottom: 20px; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden; }
+        .bloco-titulo { background: #6c757d; color: white; padding: 10px; font-weight: bold; font-size: 13px; text-transform: uppercase; }
+        .conteudo-bloco { padding: 15px; }
+        .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+        .full-width { grid-column: 1 / -1; }
+        label { display: block; font-size: 11px; font-weight: bold; margin-bottom: 5px; color: #444; }
+        input, select { width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 5px; font-size: 13px; box-sizing: border-box; }
+        input:read-only { background: #e9ecef; }
+        
+        .btn { padding: 12px; cursor: pointer; border: none; border-radius: 6px; font-weight: bold; transition: 0.3s; width: 100%; }
+        .btn-add { background: #28a745; color: white; margin-top: 15px; }
+        .btn-pdf { background: #dc3545; color: white; font-size: 18px; margin-top: 25px; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
+        .btn-pdf:disabled { background: #ccc; cursor: not-allowed; }
+        
+        .hidden { display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 11px; }
+        table th, table td { border: 1px solid #dee2e6; padding: 8px; text-align: left; }
+        .btn-edit { background: #ffc107; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; margin-right: 5px; }
+        .btn-del { background: #dc3545; color: #fff; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+        .required-label::after { content: " *"; color: red; }
+
+        /* Estilo para o seletor de Gasto Zero */
+        .alerta-zero { background: #fff3cd; color: #856404; padding: 12px; border: 1px solid #ffeeba; border-radius: 6px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .alerta-zero input { width: 18px; height: 18px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Demonstrativo da Execução da Receita e de Pagamentos Efetuados  - PROETI ES</h2>
+
+    <div class="status-save">
+        <strong>✓ Salvamento Automático Ativo:</strong> Os dados são enviados para a planilha central ao clicar em Gerar PDF.
+    </div>
+
+    <div class="bloco">
+        <div class="bloco-titulo">BLOCO 1 - IDENTIFICAÇÃO</div>
+        <div class="conteudo-bloco">
+            <div class="grid-form">
+                <div class="full-width"><label>01. Programa/Ação</label><input type="text" id="p_programa" value="PROETI" readonly></div>
+                <div><label class="required-label">02. Edital</label>
+                    <select id="p_edital" onchange="atualizarMunicipios(); salvarLocal()">
+                        <option value="">Selecione...</option>
+                        <option value="001/2021">001/2021</option>
+                        <option value="001/2022">001/2022</option>
+                        <option value="001/2023">001/2023</option>
+                    </select>
+                </div>
+                <div><label class="required-label">03. Município</label><select id="p_municipio" onchange="preencherDadosBase(); salvarLocal()"></select></div>
+                <div><label class="required-label">04. Exercício</label><select id="p_exercicio" onchange="salvarLocal()"></select></div>
+                <div><label>05. Número do CNPJ</label><input type="text" id="p_cnpj" readonly></div>
+                <div><label>06. Número da Conta</label><input type="text" id="p_conta" readonly></div>
+                <div class="full-width"><label>07. Nome</label><input type="text" id="p_nome_pref" readonly></div>
+                <div class="full-width"><label class="required-label">08. Endereço</label><input type="text" id="p_endereco" oninput="salvarLocal()"></div>
+                <div><label>09. UF</label><input type="text" value="ES" readonly></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bloco">
+        <div class="bloco-titulo">BLOCO 2 - SÍNTESE DA EXECUÇÃO (R$)</div>
+        <div class="conteudo-bloco">
+            <div class="grid-form">
+                <div><label>10. Saldo do Exercício Anterior</label><input type="text" id="s_anterior" class="moeda" oninput="salvarLocal()"></div>
+                <div><label>11. Valor Recebido no Exercício</label><input type="text" id="s_recebido" class="moeda" oninput="salvarLocal()"></div>
+                <div><label>12. Rendimentos de Aplicação Financeira</label><input type="text" id="s_rendimentos" class="moeda" oninput="salvarLocal()"></div>
+                <div><label>13. Valor Total da Receita</label><input type="text" id="s_total_receita" readonly value="R$ 0,00"></div>
+                <div><label>14. Valor da Despesa Realizada (-)</label><div id="display_total" style="font-weight:bold; color:red; font-size:20px;">R$ 0,00</div></div>
+                <div><label class="required-label">15. Período</label>
+                    <select id="p_periodo" onchange="salvarLocal()">
+                        <option value="">Selecione o período...</option>
+                        <option value="01/01/2024 a 31/12/2024">01/01/2024 a 31/12/2024</option>
+                        <option value="01/01/2025 a 31/12/2025">01/01/2025 a 31/12/2025</option>
+                        <option value="01/01/2026 a 31/12/2026">01/01/2026 a 31/12/2026</option>
+                        <option value="01/01/2027 a 31/12/2027">01/01/2027 a 31/12/2027</option>
+                        <option value="01/01/2028 a 31/01/2028">01/01/2028 a 31/01/2028</option>
+                    </select>
+                </div>
+                <div><label>16. Saldo a Reprogramar</label><input type="text" id="p_saldo_repro" class="moeda" oninput="salvarLocal()"></div>
+                <div><label>17. Saldo Devolvido</label><input type="text" id="p_saldo_devolv" class="moeda" oninput="salvarLocal()"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bloco">
+        <div class="bloco-titulo">BLOCO 3 - PAGAMENTOS EFETUADOS</div>
+        <div class="conteudo-bloco">
+            
+            <label class="alerta-zero">
+                <input type="checkbox" id="gasto_zero" onchange="toggleGastoZero()">
+                <strong>CLIQUE PARA INFORMAR GASTO ZERO (Sem despesas no ano)</strong>
+            </label>
+
+            <div id="secao_pagamentos">
+                <div class="grid-form">
+                    <input type="hidden" id="f_index" value="-1">
+                    <div class="full-width"><label class="required-label">18. Nome do Fornecedor</label><input type="text" id="f_fornecedor"></div>
+                    <div><label class="required-label">19. CNPJ do fornecedor</label><input type="text" id="f_cnpj_fav"></div>
+                    <div><label class="required-label">20. Tipo de documento</label>
+                        <select id="f_tipo_doc" onchange="toggleNFVinculada()">
+                            <option value="NOTA FISCAL">NOTA FISCAL</option>
+                            <option value="GUIA DE IMPOSTO">GUIA DE IMPOSTO</option>
+                            <option value="SALÁRIO DE FUNCIONÁRIO">SALÁRIO DE FUNCIONÁRIO</option>
+                            <option value="PREVIDÊNCIA">PREVIDÊNCIA</option>
+                            <option value="CONSIGNADO DE FUNCIONÁRIO">CONSIGNADO DE FUNCIONÁRIO</option>
+                            <option value="OUTRO">OUTRO</option>
+                        </select>
+                    </div>
+                    <div id="div_nf_vinc" class="hidden"><label class="required-label">21. Nota fiscal vinculada</label><input type="text" id="f_nf_vinc"></div>
+                    <div><label class="required-label">22. Número do documento</label><input type="text" id="f_num_doc"></div>
+                    <div><label class="required-label">23. Data do documento</label><input type="date" id="f_data_doc"></div>
+                    <div><label class="required-label">24. Classificação da despesa</label>
+                        <select id="f_class" onchange="atualizarNatureza()">
+                            <option value="">Selecione...</option>
+                            <optgroup label="CUSTEIO">
+                                <option>Remuneração de profissionais da educação</option>
+                                <option>Formação continuada</option>
+                                <option>Seleção de profissionais</option>
+                                <option>Aquisição de produtos de manutenção e conservação</option>
+                                <option>Contratação de serviços para manutenção e conservação</option>
+                                <option>Material de consumo apoio ao ensino</option>
+                                <option>Materiais e utensílios alimentação escolar</option>
+                                <option>Aluguel de equipamentos</option>
+                                <option>Aluguel de espaços físicos</option>
+                                <option>Contratação de serviços regulares</option>
+                                <option>Serviços públicos</option>
+                                <option>Aquisição de materiais de laboratório</option>
+                                <option>Compra de materiais esportivos</option>
+                                <option>Transporte de alunos</option>
+                            </optgroup>
+                            <optgroup label="CAPITAL">
+                                <option>Construção de instalações necessárias ao ensino</option>
+                                <option>Aquisição de equipamentos</option>
+                                <option>Compra de mobiliário</option>
+                                <option>Acervo para biblioteca</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div><label class="required-label">25. Natureza da despesa</label>
+                        <select id="f_natureza" disabled style="background: #e9ecef;"><option value="">Selecione...</option><option value="CUSTEIO">CUSTEIO</option><option value="CAPITAL">CAPITAL</option></select>
+                    </div>
+                    <div><label class="required-label">26. Número da OB</label><input type="text" id="f_ob"></div>
+                    <div><label class="required-label">27. Data do Pagamento</label><input type="date" id="f_data_pgto"></div>
+                    <div><label class="required-label">28. Valor (R$)</label><input type="text" id="f_valor" class="moeda" value="R$ 0,00"></div>
+                </div>
+                <button class="btn btn-add" id="btn_salvar" onclick="adicionarGasto()">ADICIONAR PAGAMENTO À LISTA</button>
+
+                <table id="tabela_gastos">
+                    <thead><tr><th>Item</th><th>Fornecedor</th><th>Natureza</th><th>Valor</th><th>Ações</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="bloco">
+        <div class="bloco-titulo">BLOCO 4 - AUTENTICAÇÃO</div>
+        <div class="conteudo-bloco">
+            <div class="grid-form">
+                <div class="full-width"><label class="required-label">Nome do Prefeito Municipal</label><input type="text" id="p_prefeito" oninput="salvarLocal()"></div>
+            </div>
+        </div>
+    </div>
+
+    <button id="btnPrincipal" class="btn btn-pdf" onclick="processarFinalizacao()">GERAR DEMONSTRATIVO PDF</button>
+</div>
+
+<script>
+// --- CONFIGURAÇÃO ---
+const URL_GOOGLE_SCRIPT = 'https://script.google.com/macros/s/AKfycbz5MGrGjWbU8yF-91lDfqZ-hJKq2aFIE2EIEkeg9C-qhkQBLMV2dazI5gGNLPo4TDYz/exec'; 
+
+const DADOS_ES = {
+    "001/2021": {
+        "AGUIA BRANCA": { nome: "Município de Águia Branca", cnpj: "31.796.584/0001-87", conta: "34.100.537" },
+        "ANCHIETA": { nome: "Município de Anchieta", cnpj: "27.142.694/0001-58", conta: "34.100.313" },
+        "ARACRUZ": { nome: "Município de Aracruz", cnpj: "27.142.702/0001-66", conta: "3413392-6" },
+        "BAIXO GUANDU": { nome: "Município de Baixo Guandu", cnpj: "27.165.737/0001-10", conta: "3414373-5" },
+        "BARRA DE SAO FRANCISCO": { nome: "Município de Barra de São Francisco", cnpj: "27.165.745/0001-67", conta: "3409543-0" },
+        "CACHOEIRO DE ITAPEMIRIM": { nome: "Município de Cachoeiro de Itapemirim", cnpj: "27.165.588/0001-90", conta: "3410856-3" },
+        "CARIACICA": { nome: "Município de Cariacica", cnpj: "27.150.549/0006-23", conta: "3412229-1" },
+        "COLATINA": { nome: "Município de Colatina", cnpj: "27.165.729/0001-74", conta: "3413449-4" },
+        "CONCEICAO DA BARRA": { nome: "Fundo Municipal de Educação de Conceição da Barra", cnpj: "30.762.251/0001-74", conta: "3408620-7" },
+        "DOMINGOS MARTINS": { nome: "Prefeitura Municipal de Domingos Martins", cnpj: "27.150.556/0001-10", conta: "34.133.868" },
+        "ECOPORANGA": { nome: "Município de Ecoporanga", cnpj: "27.167.311/0001-04", conta: "34.171.249" },
+        "GUACUI": { nome: "Secretaria Municipal de Educação de Guaçuí", cnpj: "30.746.224/0001-08", conta: "34.127.530" },
+        "IBATIBA": { nome: "Município de Ibatiba", cnpj: "27.744.150/0001-66", conta: "34.168.708" },
+        "IBIRACU": { nome: "Fundo Municipal de Educação - FME", cnpj: "30.303.948/0001-87", conta: "3429172-4" },
+        "ICONHA": { nome: "Município de Iconha", cnpj: "27.165.646/0001-85", conta: "34.140.749" },
+        "ITAPEMIRIM": { nome: "Fundo Municipal de Educação", cnpj: "31.726.717/0001-49", conta: "34.125.146" },
+        "ITARANA": { nome: "Município de Itarana", cnpj: "27.104.363/0001-23", conta: "3412996-5" },
+        "JAGUARE": { nome: "Secretaria Municipal de Educação e Cultura", cnpj: "30.704.185/0001-86", conta: "34.138.909" },
+        "LARANJA DA TERRA": { nome: "Município de Laranja da Terra", cnpj: "31.796.097/0001-14", conta: "34.118.349" },
+        "LINHARES": { nome: "Município de Linhares", cnpj: "27.167.410/0001-88", conta: "3412984-1" },
+        "MARATAIZES": { nome: "Município de Marataízes", cnpj: "01.609.408/0001-28", conta: "3412713-4" },
+        "MARECHAL FLORIANO": { nome: "Município de Marechal Floriano", cnpj: "39.385.927/0001-22", conta: "34.104.281" },
+        "MARILANDIA": { nome: "Município de Marilândia", cnpj: "27.744.176/0001-04", conta: "3413133-4" },
+        "MONTANHA": { nome: "Município de Montanha", cnpj: "27.174.051/0001-96", conta: "34.134.379" },
+        "NOVA VENECIA": { nome: "Município de Nova Venécia", cnpj: "27.167.428/0001-80", conta: "34.115.790" },
+        "PEDRO CANARIO": { nome: "Secretaria Municipal de Educação de Pedro Canário", cnpj: "30.987.728/0001-10", conta: "34.104.836" },
+        "PINHEIROS": { nome: "Prefeitura Municipal de Pinheiros", cnpj: "27.174.085/0001-80", conta: "3412767-0" },
+        "PIUMA": { nome: "Município de Piúma", cnpj: "27.165.695/0001-18", conta: "3413452-8" },
+        "RIO NOVO DO SUL": { nome: "Município de Rio Novo do Sul", cnpj: "27.165.711/0001-72", conta: "34.137.224" },
+        "SANTA LEOPOLDINA": { nome: "Fundo Municipal de Educação - FME", cnpj: "30.651.745/0001-81", conta: "3413095-5" },
+        "SANTA TERESA": { nome: "Fundo Municipal de Educação", cnpj: "30.756.812/0001-22", conta: "3413469-2" },
+        "SAO DOMINGOS DO NORTE": { nome: "Município de São Domingos do Norte", cnpj: "36.350.312/0001-72", conta: "34.131.714" },
+        "SAO GABRIEL DA PALHA": { nome: "Fundo Municipal De Educação – Fumdeb", cnpj: "18.660.471/0001-91", conta: "3412588-0" },
+        "SAO JOSE DO CALCADO": { nome: "Fundo Municipal de Educação", cnpj: "30.738.936/0001-85", conta: "34.103.523" },
+        "SERRA": { nome: "Município da Serra", cnpj: "27.174.093/0019-56", conta: "3412715-9" },
+        "VIANA": { nome: "Secretaria Municipal de Educação", cnpj: "30.773.924/0001-91", conta: "3419568-5" },
+        "VILA PAVAO": { nome: "Fundo Municipal De Educação De Vila Pavão", cnpj: "30.063.386/0001-41", conta: "3413533-5" },
+        "VILA VELHA": { nome: "Município de Vila Velha", cnpj: "27.165.554/0006-00", conta: "3411665-7" },
+        "VITORIA": { nome: "Município de Vitória", cnpj: "27.142.058/0009-83", conta: "34.131.466" }
+    },
+    "001/2022": {
+        "ALEGRE": { nome: "Fundo Municipal de Educação de Alegre", cnpj: "31.442.430/0001-97", conta: "35.045.186" },
+        "ALFREDO CHAVES": { nome: "Município de Alfredo Chaves", cnpj: "27.142.686/0001-01", conta: "35.054.626" },
+        "ANCHIETA": { nome: "Município de Anchieta", cnpj: "27.142.694/0001-58", conta: "3511175-6" },
+        "APIACA": { nome: "Município de Apiacá", cnpj: "27.165.604/0001-44", conta: "3522350-2" },
+        "ARACRUZ": { nome: "Município de Aracruz", cnpj: "27.142.702/0001-66", conta: "3513146-5" },
+        "ATILIO VIVACQUA": { nome: "Município de Atílio Vivácqua", cnpj: "27.165.620/0001-37", conta: "35.114.206" },
+        "BARRA DE SAO FRANCISCO": { nome: "Prefeitura Municipal de Barra de São Francisco", cnpj: "27.165.745/0001-67", conta: "3496823-0" },
+        "BOA ESPERANCA": { nome: "Fundo Municipal de Educação de Boa Esperança", cnpj: "30.726.320/0001-94", conta: "3513509-4" },
+        "BOM JESUS DO NORTE": { nome: "Município de Bom Jesus do Norte", cnpj: "27.167.360/0001-39", conta: "3521671-2" },
+        "CACHOEIRO DE ITAPEMIRIM": { nome: "Município de Cachoeiro de Itapemirim", cnpj: "27.165.588/0001-90", conta: "3496188-8" },
+        "CARIACICA": { nome: "Município de Cariacica", cnpj: "27.150.549/0006-23", conta: "3504603-6" },
+        "COLATINA": { nome: "Município de Colatina", cnpj: "27.165.729/0001-74", conta: "3512393-4" },
+        "CONCEICAO DA BARRA": { nome: "Fundo Municipal de Educação - FME", cnpj: "30.762.251/0001-74", conta: "35.230.127" },
+        "CONCEICAO DO CASTELO": { nome: "Município de Conceição do Castelo", cnpj: "27.165.570/0001-98", conta: "3503393-5" },
+        "DOMINGOS MARTINS": { nome: "Prefeitura Municipal de Domingos Martins", cnpj: "27.150.556/0001-10", conta: "35.053.818" },
+        "DORES DO RIO PRETO": { nome: "Município de Dores do Rio Preto", cnpj: "27.167.386/0001-87", conta: "3491185-9" },
+        "GUARAPARI": { nome: "Fundo Municipal de Educação - FME", cnpj: "30.805.395/0001-60", conta: "3526728-5" },
+        "IBATIBA": { nome: "Município de Ibatiba", cnpj: "27.744.150/0001-66", conta: "35.122.985" },
+        "IBITIRAMA": { nome: "Prefeitura Municipal de Ibitirama", cnpj: "31.726.490/0001-31", conta: "3501886-0" },
+        "ICONHA": { nome: "Município de Iconha", cnpj: "27.165.646/0001-85", conta: "35.941.509" },
+        "ITAGUACU": { nome: "Município de Itaguaçu", cnpj: "27.167.451/0001-74", conta: "3501866-2" },
+        "ITAPEMIRIM": { nome: "Fundo Municipal de Educação", cnpj: "31.726.717/0001-49", conta: "3496877-6" },
+        "IUNA": { nome: "Secretaria Municipal de Educação de Iuna-ES", cnpj: "32.649.403/0001-52", conta: "35.138.130" },
+        "JAGUARE": { nome: "Secretaria Municipal de Educação e Cultura", cnpj: "30.704.185/0001-86", conta: "35.085.323" },
+        "JOAO NEIVA": { nome: "Município de João Neiva", cnpj: "31.776.479/0001-86", conta: "35.045.996" },
+        "LARANJA DA TERRA": { nome: "Município de Laranja da Terra", cnpj: "31.796.097/0001-14", conta: "35.058.759" },
+        "MANTENOPOLIS": { nome: "Município de Mantenópolis", cnpj: "27.167.345/0001-90", conta: "3501863-9" },
+        "MARATAIZES": { nome: "Fundo Municipal de Educação Infantil e do Ensino Fundamental - FMEIEF Do Município de Marataizes", cnpj: "45.231.010/0001-76", conta: "3494259-9" },
+        "MARILANDIA": { nome: "Município de Marilândia", cnpj: "27.744.176/0001-04", conta: "35.032.911" },
+        "MONTANHA": { nome: "Município de Montanha", cnpj: "27.174.051/0001-96", conta: "34.950.626" },
+        "MUNIZ FREIRE": { nome: "Município de Muniz Freire", cnpj: "27.165.687/0001-71", conta: "3414983-1" },
+        "MUQUI": { nome: "Município de Muqui", cnpj: "27.082.403/0001-83", conta: "34.958.082" },
+        "NOVA VENECIA": { nome: "Município de Nova Venécia", cnpj: "27.167.428/0001-80", conta: "34.907.238" },
+        "PANCAS": { nome: "Fundo Municipal de Educação", cnpj: "30.631.478/0001-80", conta: "34.947.747" },
+        "PEDRO CANARIO": { nome: "Secretaria Municipal de Educação", cnpj: "30.987.728/0001-10", conta: "3512967-5" },
+        "PINHEIROS": { nome: "Município de Pinheiros", cnpj: "27.174.085/0001-80", conta: "3487063-4" },
+        "PIUMA": { nome: "Município de Piúma", cnpj: "27.165.695/0001-18", conta: "3512589-7" },
+        "PRESIDENTE KENNEDY": { nome: "Secretaria Municipal de Educação de Presidente Kennedy", cnpj: "30.882.308/0001-79", conta: "35.041.581" },
+        "SAO DOMINGOS DO NORTE": { nome: "Município de São Domingos do Norte", cnpj: "36.350.312/0001-72", conta: "3503285-3" },
+        "SAO JOSE DO CALCADO": { nome: "Município de São José do Calçado", cnpj: "27.167.402/0001-31", conta: "34.859.199" },
+        "SAO MATEUS": { nome: "Fundo Municipal De Educação Do Município De São Mateus", cnpj: "32.085.984/0001-47", conta: "3497338-8" },
+        "VARGEM ALTA": { nome: "Município de Vargem Alta", cnpj: "31.723.570/0001-33", conta: "3513429-5" },
+        "VILA PAVAO": { nome: "Fundo Municipal De Educação De Vila Pavão", cnpj: "30.063.386/0001-41", conta: "3497324-8" },
+        "VILA VELHA": { nome: "Município de Vila Velha", cnpj: "27.165.554/0006-00", conta: "3496987-3" },
+        "VITORIA": { nome: "Município de Vitória", cnpj: "27.142.058/0009-83", conta: "35.216.589" }
+    },
+    "001/2023": {
+        "AFONSO CLAUDIO": { nome: "Município de Afonso Cláudio", cnpj: "27.165.562/0001-41", conta: "37.583.150" },
+        "AGUIA BRANCA": { nome: "Município de Águia Branca", cnpj: "31.796.584/0001-87", conta: "3758323-4" },
+        "ALEGRE": { nome: "FUNDO MUNICIPAL DE EDUCACAO DE ALEGRE", cnpj: "31.442.430/0001-97", conta: "3800398-4" },
+        "ALTO RIO NOVO": { nome: "Fundo Municipal de Educação", cnpj: "30.580.763/0001-10", conta: "37.588.837" },
+        "ANCHIETA": { nome: "Município de Anchieta", cnpj: "27.142.694/0001-58", conta: "37.622.917" },
+        "ARACRUZ": { nome: "Município de Aracruz", cnpj: "27.142.702/0001-66", conta: "3763072-0" },
+        "ATILIO VIVACQUA": { nome: "FUNDO MUNICIPAL DE EDUCACAO INFANTIL E DO ENSINO FUNDAMENTAL - FMEIEF", cnpj: "31.105.255/0001-42", conta: "3758676-5" },
+        "BOA ESPERANCA": { nome: "Fundo Municipal de Educação de Boa Esperança", cnpj: "30.726.320/0001-94", conta: "3758283-0" },
+        "BOM JESUS DO NORTE": { nome: "Prefeitura Municipal de Bom Jesus do Norte", cnpj: "27.167.360/0001-39", conta: "3763260-1" },
+        "CACHOEIRO DE ITAPEMIRIM": { nome: "Município de Cachoeiro de Itapemirim", cnpj: "27.165.588/0001-90", conta: "3755293-2" },
+        "CARIACICA": { nome: "Município de Cariacica", cnpj: "27.150.549/0006-23", conta: "3757252-6" },
+        "CONCEICAO DO CASTELO": { nome: "Município de Conceição do Castelo", cnpj: "27.165.570/0001-98", conta: "3752868-4" },
+        "FUNDAO": { nome: "Município de Fundão", cnpj: "27.165.182/0001-07", conta: "37.584.497" },
+        "GUACUI": { nome: "Secretaria Municipal de Educação", cnpj: "30.746.224/0001-08", conta: "3758286-3" },
+        "GUARAPARI": { nome: "Fundo Municipal de Educação - FME", cnpj: "30.805.395/0001-60", conta: "3758822-5" },
+        "IBATIBA": { nome: "Município de Ibatiba", cnpj: "27.744.150/0001-66", conta: "3760368-5" },
+        "IBIRACU": { nome: "Fundo Municipal de Educação - FME", cnpj: "30.303.948/0001-87", conta: "3758925-6" },
+        "IRUPI": { nome: "Município de Irupi", cnpj: "36.403.954/0001-92", conta: "3758656-7" },
+        "ITAGUACU": { nome: "Município de Itaguaçu", cnpj: "27.167.451/0001-74", conta: "3754850-0" },
+        "ITAPEMIRIM": { nome: "Fundo Municipal de Educação", cnpj: "31.726.717/0001-49", conta: "37.586.641" },
+        "JERONIMO MONTEIRO": { nome: "Fundo Municipal de Educação", cnpj: "30.909.256/0001-87", conta: "3757890-3" },
+        "JOAO NEIVA": { nome: "Município de João Neiva", cnpj: "31.776.479/0001-86", conta: "37.587.573" },
+        "LARANJA DA TERRA": { nome: "Município de Laranja da Terra", cnpj: "31.796.097/0001-14", conta: "37.586.799" },
+        "MARATAIZES": { nome: "Prefeitura Municipal de Marataízes", cnpj: "01.609.408/0001-28", conta: "3758092-5" },
+        "MARECHAL FLORIANO": { nome: "Município de Marechal Floriano", cnpj: "39.385.927/0001-22", conta: "37.579.380" },
+        "MARILANDIA": { nome: "Município de Marilândia", cnpj: "27.744.176/0001-04", conta: "3760358-6" },
+        "MIMOSO DO SUL": { nome: "Município de Mimoso do Sul", cnpj: "27.174.119/0001-37", conta: "37.549.409" },
+        "MONTANHA": { nome: "Município de Montanha", cnpj: "27.174.051/0001-96", conta: "3496770-3" },
+        "MUNIZ FREIRE": { nome: "Município de Muniz Freire", cnpj: "27.165.687/0001-71", conta: "37.582.566" },
+        "MUQUI": { nome: "Município de Muqui", cnpj: "27.082.403/0001-83", conta: "3755969-7" },
+        "NOVA VENECIA": { nome: "Município de Nova Venécia", cnpj: "27.167.428/0001-80", conta: "37.598.877" },
+        "PANCAS": { nome: "Fundo Municipal de Educação", cnpj: "30.631.478/0001-80", conta: "3754458-2" },
+        "PEDRO CANARIO": { nome: "Secretaria Municipal de Educação", cnpj: "30.987.728/0001-10", conta: "3758686-4" },
+        "PINHEIROS": { nome: "Prefeitura Municipal de Pinheiros", cnpj: "27.174.085/0001-80", conta: "3757353-2" },
+        "SANTA MARIA DE JETIBA": { nome: "Fundo Municipal de Educação de Santa Maria de Jetibá", cnpj: "18.238.321/0001-94", conta: "37.585.502" },
+        "SAO MATEUS": { nome: "Fundo Municipal de Educação do Município de São Mateus", cnpj: "32.085.984/0001-47", conta: "3758523-9" },
+        "SAO ROQUE DO CANAA": { nome: "Fundo Municipal de Educação de São Roque do Canaã", cnpj: "30.047.478/0001-38", conta: "3758432-3" },
+        "SERRA": { nome: "Município da Serra", cnpj: "27.174.093/0001-27", conta: "3759328-2" },
+        "VARGEM ALTA": { nome: "Fundo Municipal de Educação Infantil e do Ensino Fundamental - FMEIEF", cnpj: "31.888.750/0001-75", conta: "3761384-1" },
+        "VIANA": { nome: "Secretaria Municipal de Educação", cnpj: "30.773.924/0001-91", conta: "3761994-7" },
+        "VILA PAVAO": { nome: "Fundo Municipal de Educação de Vila Pavão", cnpj: "30.063.386/0001-41", conta: "3758820-9" },
+        "VILA VALERIO": { nome: "Município de Vila Valério", cnpj: "01.619.232/0001-95", conta: "3762365-9" },
+        "VILA VELHA": { nome: "Município de Vila Velha", cnpj: "27.165.554/0001-03", conta: "3758367-1" },
+        "VITORIA": { nome: "Município de Vitória", cnpj: "27.142.058/0009-83", conta: "37.589.108" }
+    }
+};
+
+
+let listaItens = [];
+
+window.onload = () => {
+    const selAno = document.getElementById('p_exercicio');
+    for(let a=2022; a<=2032; a++) { selAno.add(new Option(a, a)); }
+    carregarLocal();
+};
+
+async function processarFinalizacao() {
+    const edital = document.getElementById('p_edital').value;
+    const municipio = document.getElementById('p_municipio').value;
+    const periodo = document.getElementById('p_periodo').value;
+    const prefeito = document.getElementById('p_prefeito').value;
+    const isZero = document.getElementById('gasto_zero').checked;
+
+    if (!edital || !municipio || !periodo || !prefeito) {
+        return alert("Por favor, preencha todos os campos obrigatórios (Edital, Município, Período e Prefeito)!");
+    }
+    if (!isZero && listaItens.length === 0) {
+        return alert("A lista de pagamentos está vazia! Se não houve gastos, marque a opção 'Gasto Zero'.");
+    }
+
+    const btn = document.getElementById('btnPrincipal');
+    btn.disabled = true;
+    btn.innerText = "ENVIANDO DADOS...";
+
+    try {
+        if (!URL_GOOGLE_SCRIPT.includes('COLE_AQUI')) {
+            const dados = {
+                municipio: municipio,
+                edital: edital,
+                lista: listaItens,
+                gastoZero: isZero
+            };
+            await fetch(URL_GOOGLE_SCRIPT, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dados)
+            });
+        }
+    } catch (e) { console.error(e); }
+
+    gerarPDF();
+    btn.disabled = false;
+    btn.innerText = "GERAR DEMONSTRATIVO PDF";
+}
+
+function salvarLocal() {
+    const dados = {
+        bloco1: {
+            edital: document.getElementById('p_edital').value,
+            municipio: document.getElementById('p_municipio').value,
+            exercicio: document.getElementById('p_exercicio').value,
+            endereco: document.getElementById('p_endereco').value
+        },
+        bloco2: {
+            anterior: document.getElementById('s_anterior').value,
+            recebido: document.getElementById('s_recebido').value,
+            rendimentos: document.getElementById('s_rendimentos').value,
+            periodo: document.getElementById('p_periodo').value,
+            repro: document.getElementById('p_saldo_repro').value,
+            devolv: document.getElementById('p_saldo_devolv').value
+        },
+        lista: listaItens,
+        prefeito: document.getElementById('p_prefeito').value,
+        gastoZero: document.getElementById('gasto_zero').checked
+    };
+    localStorage.setItem('proeti_rascunho_vfinal', JSON.stringify(dados));
+}
+
+function carregarLocal() {
+    const salvo = localStorage.getItem('proeti_rascunho_vfinal');
+    if (!salvo) return;
+    const d = JSON.parse(salvo);
+    document.getElementById('p_edital').value = d.bloco1.edital || "";
+    atualizarMunicipios();
+    document.getElementById('p_municipio').value = d.bloco1.municipio || "";
+    preencherDadosBase();
+    document.getElementById('p_exercicio').value = d.bloco1.exercicio || "";
+    document.getElementById('p_endereco').value = d.bloco1.endereco || "";
+    document.getElementById('s_anterior').value = d.bloco2.anterior || "R$ 0,00";
+    document.getElementById('s_recebido').value = d.bloco2.recebido || "R$ 0,00";
+    document.getElementById('s_rendimentos').value = d.bloco2.rendimentos || "R$ 0,00";
+    document.getElementById('p_periodo').value = d.bloco2.periodo || "";
+    document.getElementById('p_saldo_repro').value = d.bloco2.repro || "R$ 0,00";
+    document.getElementById('p_saldo_devolv').value = d.bloco2.devolv || "R$ 0,00";
+    listaItens = d.lista || [];
+    document.getElementById('p_prefeito').value = d.prefeito || "";
+    document.getElementById('gasto_zero').checked = d.gastoZero || false;
+    
+    toggleGastoZero();
+    renderTable();
+    atualizarTotaisReceita();
+}
+
+function atualizarMunicipios() {
+    const ed = document.getElementById('p_edital').value;
+    const s = document.getElementById('p_municipio');
+    s.innerHTML = '<option value="">Selecione...</option>';
+    if(DADOS_ES[ed]) Object.keys(DADOS_ES[ed]).forEach(m => s.add(new Option(m, m)));
+}
+
+function preencherDadosBase() {
+    const ed = document.getElementById('p_edital').value;
+    const mun = document.getElementById('p_municipio').value;
+    if(DADOS_ES[ed] && DADOS_ES[ed][mun]) {
+        document.getElementById('p_cnpj').value = DADOS_ES[ed][mun].cnpj;
+        document.getElementById('p_conta').value = DADOS_ES[ed][mun].conta;
+        document.getElementById('p_nome_pref').value = DADOS_ES[ed][mun].nome;
+    }
+}
+
+function toggleNFVinculada() {
+    const tipoDoc = document.getElementById('f_tipo_doc').value;
+    const isGuia = (tipoDoc === 'GUIA DE IMPOSTO');
+    
+    // Mostra ou esconde o campo de NF vinculada
+    document.getElementById('div_nf_vinc').classList.toggle('hidden', !isGuia);
+    
+    // Sempre roda a atualização da natureza para garantir sincronia
+    atualizarNatureza();
+}
+
+function atualizarNatureza() {
+    const selClass = document.getElementById('f_class');
+    const nat = document.getElementById('f_natureza');
+    
+    // Se não houver nada selecionado, limpa a natureza
+    if (selClass.selectedIndex <= 0) {
+        nat.value = "";
+        return;
+    }
+
+    // Pega o label do optgroup (CUSTEIO ou CAPITAL)
+    const grupo = selClass.options[selClass.selectedIndex].parentNode.label;
+    
+    if (grupo) {
+        nat.value = grupo;
+    }
+}
+
+function toggleGastoZero() {
+    const isZero = document.getElementById('gasto_zero').checked;
+    const secao = document.getElementById('secao_pagamentos');
+    if (isZero) {
+        if (listaItens.length > 0) {
+            if (!confirm("Informar Gasto Zero apagará a lista de pagamentos atual. Continuar?")) {
+                document.getElementById('gasto_zero').checked = false;
+                return;
+            }
+        }
+        listaItens = [];
+        renderTable();
+        secao.style.display = 'none';
+    } else {
+        secao.style.display = 'block';
+    }
+    salvarLocal();
+}
+
+function adicionarGasto() {
+    // 1. Campos que NÃO PODEM estar vazios
+    const obrigatorios = ['f_fornecedor', 'f_cnpj_fav', 'f_num_doc', 'f_data_doc', 'f_class', 'f_ob', 'f_data_pgto', 'f_valor'];
+    
+    for (let id of obrigatorios) {
+        const campo = document.getElementById(id);
+        if (!campo || campo.value.trim() === "" || campo.value === "R$ 0,00") {
+            alert("Por favor, preencha o campo: " + id.replace('f_', '').toUpperCase());
+            return;
+        }
+    }
+
+    const idx = parseInt(document.getElementById('f_index').value);
+    
+    const item = {
+        forn: document.getElementById('f_fornecedor').value,
+        cnpj: document.getElementById('f_cnpj_fav').value,
+        tipo: document.getElementById('f_tipo_doc').value,
+        nfv: document.getElementById('f_nf_vinc').value || "", // se vazio, vira string limpa
+        num: document.getElementById('f_num_doc').value,
+        dtD: document.getElementById('f_data_doc').value,
+        class: document.getElementById('f_class').value,
+        nat: document.getElementById('f_natureza').value, 
+        ob: document.getElementById('f_ob').value,
+        dtP: document.getElementById('f_data_pgto').value,
+        val: document.getElementById('f_valor').value
+    };
+
+    if (idx === -1) {
+        listaItens.push(item);
+    } else {
+        listaItens[idx] = item;
+    }
+
+    // A ordem aqui é importante:
+    renderTable();   // 1. Atualiza a tabela
+    salvarLocal();   // 2. Salva no navegador
+    resetForm();     // 3. Limpa tudo para o próximo (incluindo o f_index)
+}
+function renderTable() {
+    const b = document.querySelector('#tabela_gastos tbody');
+    b.innerHTML = ""; let total = 0;
+    listaItens.forEach((it, i) => {
+        total += moneyToFloat(it.val);
+        b.innerHTML += `<tr><td>${i+1}</td><td>${it.forn}</td><td>${it.nat}</td><td>${it.val}</td><td>
+            <button class="btn-edit" onclick="editarItem(${i})">Editar</button>
+            <button class="btn-del" onclick="listaItens.splice(${i},1);renderTable();salvarLocal()">Excluir</button>
+        </td></tr>`;
+    });
+    document.getElementById('display_total').innerText = floatToMoney(total);
+}
+
+function resetForm() {
+    // 1. Reseta o índice para -1 (Indica que o próximo item é NOVO e não uma edição)
+    document.getElementById('f_index').value = "-1";
+    
+    // 2. Limpa todos os campos de texto, data e número do Bloco 3
+    const camposTexto = [
+        'f_fornecedor', 'f_cnpj_fav', 'f_nf_vinc', 
+        'f_num_doc', 'f_data_doc', 'f_ob', 'f_data_pgto'
+    ];
+    camposTexto.forEach(id => {
+        const campo = document.getElementById(id);
+        if (campo) campo.value = "";
+    });
+
+    // 3. Reseta o campo de Valor para o padrão
+    const campoValor = document.getElementById('f_valor');
+    if (campoValor) campoValor.value = "R$ 0,00";
+
+    // 4. Reseta os Selects (volta para a opção "Selecione...")
+    const selects = ['f_tipo_doc', 'f_class', 'f_natureza'];
+    selects.forEach(id => {
+        const sel = document.getElementById(id);
+        if (sel) sel.selectedIndex = 0;
+    });
+
+    // 5. Esconde o campo de NF Vinculada (caso estivesse aberto por ser Guia)
+    document.getElementById('div_nf_vinc').classList.add('hidden');
+
+    // 6. Volta o texto do botão para o original
+    document.getElementById('btn_salvar').innerText = "ADICIONAR PAGAMENTO À LISTA";
+
+    // 7. Garante que a Natureza (item 25) também fique em branco e bloqueada
+    const nat = document.getElementById('f_natureza');
+    if (nat) {
+        nat.value = "";
+        nat.setAttribute('disabled', 'true');
+        nat.style.background = "#e9ecef";
+    }
+}
+
+function editarItem(i) {
+    const it = listaItens[i];
+    document.getElementById('f_index').value = i;
+    document.getElementById('f_fornecedor').value = it.forn;
+    document.getElementById('f_cnpj_fav').value = it.cnpj;
+    document.getElementById('f_tipo_doc').value = it.tipo;
+    toggleNFVinculada();
+    document.getElementById('f_nf_vinc').value = it.nfv;
+    document.getElementById('f_num_doc').value = it.num;
+    document.getElementById('f_data_doc').value = it.dtD;
+    document.getElementById('f_class').value = it.class;
+    document.getElementById('f_natureza').value = it.nat;
+    document.getElementById('f_ob').value = it.ob;
+    document.getElementById('f_data_pgto').value = it.dtP;
+    document.getElementById('f_valor').value = it.val;
+    document.getElementById('btn_salvar').innerText = "SALVAR ALTERAÇÕES";
+}
+
+function gerarPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+    doc.setFont("helvetica", "bold").setFontSize(10);
+    doc.text("PROGRAMA CAPIXABA DE FOMENTO À IMPLEMENTAÇÃO DE ESCOLAS MUNICIPAIS DE ENSINO FUNDAMENTAL EM TEMPO INTEGRAL - PROETI", 148, 12, {align:"center"});
+    doc.text("DEMONSTRATIVO DA EXECUÇÃO DA RECEITA E DE PAGAMENTOS EFETUADOS", 148, 17, {align:"center"});
+
+    // Bloco 1
+    doc.setFillColor(235).rect(10, 22, 277, 6, 'FD');
+    doc.setFontSize(8).text("BLOCO 1 - IDENTIFICAÇÃO", 12, 26);
+    doc.rect(10, 28, 100, 8); doc.text("01. Programa/Ação", 11, 31); doc.setFont("helvetica","normal").text("PROETI", 11, 35);
+    doc.setFont("helvetica","bold").rect(110, 28, 90, 8); doc.text("02. Edital", 111, 31); doc.setFont("helvetica","normal").text(document.getElementById('p_edital').value, 111, 35);
+    doc.setFont("helvetica","bold").rect(200, 28, 87, 8); doc.text("03. Município", 201, 31); doc.setFont("helvetica","normal").text(document.getElementById('p_municipio').value, 201, 35);
+    doc.setFont("helvetica","bold").rect(10, 36, 60, 8); doc.text("04. Exercício", 11, 39); doc.setFont("helvetica","normal").text(document.getElementById('p_exercicio').value, 11, 43);
+    doc.setFont("helvetica","bold").rect(70, 36, 100, 8); doc.text("05. Número do CNPJ", 71, 39); doc.setFont("helvetica","normal").text(document.getElementById('p_cnpj').value, 71, 43);
+    doc.setFont("helvetica","bold").rect(170, 36, 117, 8); doc.text("06. Número da Conta", 171, 39); doc.setFont("helvetica","normal").text(document.getElementById('p_conta').value, 171, 43);
+    doc.setFont("helvetica","bold").rect(10, 44, 130, 8); doc.text("07. Nome", 11, 47); doc.setFont("helvetica","normal").text(document.getElementById('p_nome_pref').value, 11, 51);
+    doc.setFont("helvetica","bold").rect(140, 44, 117, 8); doc.text("08. Endereço", 141, 47); doc.setFont("helvetica","normal").text(document.getElementById('p_endereco').value.toUpperCase(), 141, 51);
+    doc.setFont("helvetica","bold").rect(257, 44, 30, 8); doc.text("09. UF", 258, 47); doc.setFont("helvetica","normal").text("ES", 258, 51);
+
+    // Bloco 2 - SÍNTESE DA EXECUÇÃO
+let y2 = 57;
+const alturaLinha = 10; // Definindo altura padrão para facilitar o ajuste
+
+doc.setFillColor(235).rect(10, y2, 277, 6, 'FD');
+doc.setFont("helvetica", "bold").text("BLOCO 2 - SÍNTESE DA EXECUÇÃO (R$)", 12, y2 + 4);
+
+y2 += 6; // Espaço após o título do bloco
+
+// Primeira Linha (Itens 10 a 13)
+doc.setFont("helvetica", "bold");
+doc.rect(10, y2, 70, alturaLinha); 
+doc.text("10. Saldo do Exerc. Anterior", 11, y2 + 3.5); 
+doc.setFont("helvetica", "normal").text(document.getElementById('s_anterior').value, 11, y2 + 8.5);
+
+doc.setFont("helvetica", "bold").rect(80, y2, 70, alturaLinha); 
+doc.text("11. Valor Recebido no Exercício", 81, y2 + 3.5); 
+doc.setFont("helvetica", "normal").text(document.getElementById('s_recebido').value, 81, y2 + 8.5);
+
+doc.setFont("helvetica", "bold").rect(150, y2, 70, alturaLinha); 
+doc.text("12. Rendimentos de Aplicação Financeira", 151, y2 + 3.5); 
+doc.setFont("helvetica", "normal").text(document.getElementById('s_rendimentos').value, 151, y2 + 8.5);
+
+doc.setFont("helvetica", "bold").rect(220, y2, 67, alturaLinha); 
+doc.text("13. Valor Total da Receita", 221, y2 + 3.5); 
+doc.setFont("helvetica", "normal").text(document.getElementById('s_total_receita').value, 221, y2 + 8.5);
+
+y2 += alturaLinha; // Salta exatamente a altura da linha anterior (10)
+
+// Segunda Linha (Itens 14 a 17)
+doc.setFont("helvetica", "bold").rect(10, y2, 70, alturaLinha); 
+doc.text("14. Valor da Despesa Realizada", 11, y2 + 3.5); 
+doc.setFont("helvetica", "normal").text(document.getElementById('display_total').innerText, 11, y2 + 8.5);
+
+doc.setFont("helvetica", "bold").rect(80, y2, 110, alturaLinha); 
+doc.text("15. Período", 81, y2 + 3.5); 
+doc.setFont("helvetica", "normal").text(document.getElementById('p_periodo').value, 81, y2 + 8.5);
+
+doc.setFont("helvetica", "bold").rect(190, y2, 50, alturaLinha); 
+doc.text("16. Saldo a Reprogramar", 191, y2 + 3.5); 
+doc.setFont("helvetica", "normal").text(document.getElementById('p_saldo_repro').value, 191, y2 + 8.5);
+
+doc.setFont("helvetica", "bold").rect(240, y2, 47, alturaLinha); 
+doc.text("17. Saldo Devolvido", 241, y2 + 3.5); 
+doc.setFont("helvetica", "normal").text(document.getElementById('p_saldo_devolv').value, 241, y2 + 8.5);
+
+y2 += alturaLinha; // Atualiza o y2 final para o próximo bloco não encostar
+
+
+    // Bloco 3
+    const isZero = document.getElementById('gasto_zero').checked;
+    if (isZero) {
+        doc.setFillColor(235).rect(10, y2+12, 277, 6, 'FD');
+        doc.setFont("helvetica","bold").text("BLOCO 3 - PAGAMENTOS EFETUADOS", 12, y2+16);
+        doc.setFont("helvetica", "italic").text("NÃO HOUVE EXECUÇÃO FINANCEIRA (DESPESAS) NESTE EXERCÍCIO.", 148, y2+25, {align:"center"});
+        doc.lastAutoTable = { finalY: y2 + 30 };
+    } else {
+        const heads = ["Item", "18. Fornecedor", "19. CNPJ", "20. Tipo/NF", "22. Nº Doc", "23. Data Doc", "24. Classificação", "25. Natureza", "26. OB", "27. Data Pg", "28. Valor"];
+        const body = listaItens.map((it, i) => [i+1, it.forn, it.cnpj, it.tipo + (it.nfv ? "\nNF:"+it.nfv : ""), it.num, formatarData(it.dtD), it.class, it.nat, it.ob, formatarData(it.dtP), it.val]);
+        doc.autoTable({
+            startY: y2+12, margin: {left:10}, tableWidth: 277,
+            head: [[{content:"BLOCO 3 - PAGAMENTOS EFETUADOS", colSpan: 11}], heads], body: body,
+            foot: [[ {content: "TOTAL DESPESA REALIZADA", colSpan: 10, styles: {halign: 'right', fontStyle: 'bold'}}, {content: document.getElementById('display_total').innerText, styles: {fontStyle: 'bold'}} ]],
+            theme: 'grid', styles: {fontSize: 5.5}, headStyles: {fillColor: 235, textColor: 0}
+        });
+    }
+
+    // Bloco 4
+    let fy = doc.lastAutoTable.finalY + 15;
+    if(fy > 175) { doc.addPage(); fy = 20; }
+    const cidade = document.getElementById('p_municipio').value;
+    doc.setFont("helvetica", "bold").setFontSize(9).text(`${cidade}/ES, ${new Date().toLocaleDateString('pt-BR')}`, 148, fy, {align: "center"});
+    doc.line(100, fy+10, 196, fy+10);
+    doc.text(document.getElementById('p_prefeito').value.toUpperCase(), 148, fy+15, {align: "center"});
+    doc.setFont("helvetica", "normal").text("Prefeito Municipal", 148, fy+19, {align: "center"});
+
+    doc.save(`PROETI_${cidade}.pdf`);
+}
+
+function moneyToFloat(s) { return parseFloat(s.replace(/[R$\s.]/g,'').replace(',','.')) || 0; }
+function floatToMoney(n) { return "R$ " + n.toLocaleString('pt-BR',{minimumFractionDigits:2}); }
+function formatarData(d) { if(!d) return ""; const p = d.split("-"); return `${p[2]}/${p[1]}/${p[0]}`; }
+
+function atualizarTotaisReceita() {
+    const s1 = moneyToFloat(document.getElementById('s_anterior').value);
+    const s2 = moneyToFloat(document.getElementById('s_recebido').value);
+    const s3 = moneyToFloat(document.getElementById('s_rendimentos').value);
+    document.getElementById('s_total_receita').value = floatToMoney(s1+s2+s3);
+}
+
+document.querySelectorAll('.moeda').forEach(input => {
+    input.addEventListener('input', e => {
+        let v = e.target.value.replace(/\D/g, '');
+        v = (v/100).toFixed(2).replace(".", ",");
+        v = v.replace(/(\d)(?=(\d{3})+(?!\d))/g, "$1.");
+        e.target.value = "R$ " + v;
+        atualizarTotaisReceita();
+        salvarLocal();
+    });
+});
+</script>
+</body>
+</html>
