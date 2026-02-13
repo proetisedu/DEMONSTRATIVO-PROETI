@@ -340,38 +340,67 @@ async function processarFinalizacao() {
     const isZero = document.getElementById('gasto_zero').checked;
 
     if (!edital || !municipio || !periodo || !prefeito) {
-        return alert("Por favor, preencha todos os campos obrigatórios (Edital, Município, Período e Prefeito)!");
-    }
-    if (!isZero && listaItens.length === 0) {
-        return alert("A lista de pagamentos está vazia! Se não houve gastos, marque a opção 'Gasto Zero'.");
+        return alert("Por favor, preencha todos os campos obrigatórios!");
     }
 
     const btn = document.getElementById('btnPrincipal');
     btn.disabled = true;
     btn.innerText = "ENVIANDO DADOS...";
 
+    // --- LÓGICA DE ENVIO AJUSTADA ---
+    let listaParaEnviar = [];
+
+    if (isZero) {
+        // Se não há despesa, criamos uma linha única com "SEM DESPESA"
+        listaParaEnviar.push({
+            forn: "SEM DESPESA",
+            cnpj: "00.000.000/0000-00",
+            tipo: "N/A",
+            nfv: "N/A",
+            num: "0",
+            dtD: "0000-00-00",
+            class: "SEM DESPESA",
+            nat: "SEM DESPESA",
+            ob: "0",
+            dtP: "0000-00-00",
+            val: "R$ 0,00"
+        });
+    } else {
+        if (listaItens.length === 0) {
+            btn.disabled = false;
+            btn.innerText = "GERAR DEMONSTRATIVO PDF";
+            return alert("A lista de pagamentos está vazia! Se não houve gastos, marque 'Gasto Zero'.");
+        }
+        listaParaEnviar = listaItens;
+    }
+
     try {
         if (!URL_GOOGLE_SCRIPT.includes('COLE_AQUI')) {
-            const dados = {
+            const dadosParaPlanilha = {
                 municipio: municipio,
                 edital: edital,
-                lista: listaItens,
-                gastoZero: isZero
+                prefeito: prefeito,
+                periodo: periodo,
+                lista: listaParaEnviar, // Agora sempre envia algo
+                gastoZero: isZero,
+                dataHora: new Date().toLocaleString('pt-BR')
             };
+
             await fetch(URL_GOOGLE_SCRIPT, {
                 method: 'POST',
                 mode: 'no-cors',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(dados)
+                body: JSON.stringify(dadosParaPlanilha)
             });
         }
-    } catch (e) { console.error(e); }
+    } catch (e) {
+        console.error("Erro no envio:", e);
+    }
 
     gerarPDF();
     btn.disabled = false;
     btn.innerText = "GERAR DEMONSTRATIVO PDF";
 }
-
 function salvarLocal() {
     const dados = {
         bloco1: {
